@@ -168,7 +168,8 @@ server <- function(input, output, session) {
           (identical(class(obj), "data.frame") ||
              (inherits(obj, "tbl_df") &&
                 all(class(obj) %in% c("tbl_df", "tbl", "data.frame"))))
-        validate(need(ok, "RDS 파일에는 단순 data.frame 또는 tibble만 허용됩니다."))
+        shiny::validate(shiny::need(ok, "RDS 파일에는 단순 data.frame 또는 tibble만 허용됩니다."))
+        
         tibble::as_tibble(obj)
       } else {
         readr::read_csv(input$file$datapath, show_col_types = FALSE)
