@@ -39,7 +39,8 @@ register_models(.settings)
 sidebar <- sidebarPanel(
   width = 4,
   h4("1) Data"),
-  fileInput("file", "Upload CSV (utf-8)", accept = c(".csv", "text/csv", "text/plain")),
+  fileInput("file", "Upload CSV (utf-8) or RDS",
+            accept = c(".csv", "text/csv", "text/plain", ".rds")),
   prettySwitch("use_example", "Use example data", value = TRUE, status = "info"),
   conditionalPanel(
     condition = "input.use_example == true",
@@ -159,7 +160,19 @@ server <- function(input, output, session) {
       }
     } else {
       req(input$file)
-      readr::read_csv(input$file$datapath, show_col_types = FALSE)
+      ext <- tolower(tools::file_ext(input$file$name))
+      if (ext == "rds") {
+        obj <- tryCatch(readRDS(input$file$datapath), error = function(e) NULL)
+        # 단순 data.frame 또는 tibble만 허용 (data.table, grouped_df, sf 등 거부)
+        ok <- is.data.frame(obj) &&
+          (identical(class(obj), "data.frame") ||
+             (inherits(obj, "tbl_df") &&
+                all(class(obj) %in% c("tbl_df", "tbl", "data.frame"))))
+        validate(need(ok, "RDS 파일에는 단순 data.frame 또는 tibble만 허용됩니다."))
+        tibble::as_tibble(obj)
+      } else {
+        readr::read_csv(input$file$datapath, show_col_types = FALSE)
+      }
     }
   })
   
