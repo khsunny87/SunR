@@ -362,7 +362,8 @@ if (input$model_type == "cox" &&
       
       # 기본 결과 구조 (에러 시 반환용)
       empty_res <- tibble::tibble(
-        var = v, N = nrow(df), effect = NA_real_, se = NA_real_, 
+        var = v, N = nrow(df), effect = NA_real_, se = NA_real_,
+        ci_low = NA_real_, ci_high = NA_real_,
         p = NA_real_, note = NA_character_, status = "error"
       )
 
@@ -412,14 +413,26 @@ if (input$model_type == "cox" &&
       target <- res_row[1, ]
       
       eff_label <- if (isTRUE(mod$time_based)) "HR" else if (identical(input$model_type, "logistic")) "OR" else "Beta"
-      eff_val   <- if (eff_label %in% c("OR","HR")) exp(target$estimate) else target$estimate
-      
+      est <- target$estimate; se_val <- target$std.error
+      # CI는 log 척도(estimate)에서 계산 후 exp (OR/HR)
+      if (eff_label %in% c("OR","HR")) {
+        eff_val <- exp(est)
+        ci_lo   <- exp(est - 1.96 * se_val)
+        ci_hi   <- exp(est + 1.96 * se_val)
+      } else {
+        eff_val <- est
+        ci_lo   <- est - 1.96 * se_val
+        ci_hi   <- est + 1.96 * se_val
+      }
+
       # 성공 결과 반환
       tibble::tibble(
-        var = v, 
+        var = v,
         N = get_n(fit),
-        effect = eff_val, 
-        se = target$std.error, 
+        effect = eff_val,
+        se = se_val,
+        ci_low = ci_lo,
+        ci_high = ci_hi,
         p = target$p.value, 
         note = eff_label,
         status = "success"
@@ -488,8 +501,8 @@ output$univ_table <- renderDT({
     # --- 최종 테이블 정리 ---
     out <- dt %>%
       dplyr::mutate(
-        CI_low  = ifelse(is.na(effect), NA, effect - 1.96 * se),
-        CI_high = ifelse(is.na(effect), NA, effect + 1.96 * se),
+        CI_low  = ci_low,
+        CI_high = ci_high,
         `p-value` = dplyr::case_when(
           is.na(p) ~ "",
           p < 0.001 ~ "<0.001",
